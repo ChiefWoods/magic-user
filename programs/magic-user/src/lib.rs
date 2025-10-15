@@ -4,18 +4,53 @@ pub mod instructions;
 pub mod state;
 
 use anchor_lang::prelude::*;
+use ephemeral_rollups_sdk::anchor::ephemeral;
 
 pub use constants::*;
 pub use instructions::*;
 pub use state::*;
 
-declare_id!("Cw9tF61QJo3risCKctpBiBproZPgjnGzSFs3xTtqJUdb");
+declare_id!("4h7xNVsT9CKy79SHSY7qVPpEhkyeopjB96AUR6YFTJa4");
 
+#[ephemeral]
 #[program]
 pub mod magic_user {
+
     use super::*;
 
     pub fn initialize(ctx: Context<Initialize>) -> Result<()> {
-        initialize::handler(ctx)
+        Initialize::handler(ctx)?;
+
+        Ok(())
+    }
+
+    pub fn update(ctx: Context<Update>, new_data: u64) -> Result<()> {
+        Update::handler(ctx, new_data)?;
+
+        Ok(())
+    }
+
+    pub fn update_commit(ctx: Context<UpdateCommit>, new_data: u64) -> Result<()> {
+        UpdateCommit::handler(ctx, new_data)?;
+
+        Ok(())
+    }
+
+    pub fn delegate(ctx: Context<Delegate>) -> Result<()> {
+        Delegate::handler(ctx)?;
+
+        Ok(())
+    }
+
+    pub fn undelegate(ctx: Context<Undelegate>) -> Result<()> {
+        Undelegate::handler(ctx)?;
+
+        Ok(())
+    }
+
+    pub fn close(_ctx: Context<Close>) -> Result<()> {
+        Close::handler()?;
+
+        Ok(())
     }
 }

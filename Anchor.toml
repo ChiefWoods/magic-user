@@ -1,12 +1,13 @@
 [toolchain]
-package_manager = "bun"
+anchor_version = "0.31.1"
+solana_version = "2.1.0"
 
 [features]
 resolution = true
 skip-lint = false
 
 [programs.localnet]
-magic_user = "Cw9tF61QJo3risCKctpBiBproZPgjnGzSFs3xTtqJUdb"
+magic_user = "4h7xNVsT9CKy79SHSY7qVPpEhkyeopjB96AUR6YFTJa4"
 
 [registry]
 url = "https://api.apr.dev"
