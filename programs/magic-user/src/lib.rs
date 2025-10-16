@@ -53,4 +53,16 @@ pub mod magic_user {
 
         Ok(())
     }
+
+    pub fn request_randomness(ctx: Context<RequestRandomness>, seed: u8) -> Result<()> {
+        RequestRandomness::handler(ctx, seed)?;
+
+        Ok(())
+    }
+
+    pub fn consume_randomness(ctx: Context<ConsumeRandomness>, randomness: [u8; 32]) -> Result<()> {
+        ConsumeRandomness::handler(ctx, randomness)?;
+
+        Ok(())
+    }
 }
