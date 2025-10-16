@@ -1,11 +1,13 @@
 use anchor_lang::prelude::*;
 use ephemeral_vrf_sdk::anchor::vrf;
+use ephemeral_vrf_sdk::consts::DEFAULT_EPHEMERAL_QUEUE;
 use ephemeral_vrf_sdk::types::SerializableAccountMeta;
 use ephemeral_vrf_sdk::{
     consts::DEFAULT_QUEUE,
     instructions::{create_request_randomness_ix, RequestRandomnessParams},
 };
 
+use crate::error::MagicUserError;
 use crate::{instruction, User, ID, USER_SEED};
 
 #[vrf]
@@ -19,7 +21,10 @@ pub struct RequestRandomness<'info> {
     )]
     pub user: Account<'info, User>,
     /// CHECK: MagicBlock default queue
-    #[account(mut, address = DEFAULT_QUEUE)]
+    #[account(
+        mut,
+        constraint = oracle_queue.key() == DEFAULT_QUEUE || oracle_queue.key() == DEFAULT_EPHEMERAL_QUEUE @ MagicUserError::InvalidQueue
+    )]
     pub oracle_queue: UncheckedAccount<'info>,
 }
 

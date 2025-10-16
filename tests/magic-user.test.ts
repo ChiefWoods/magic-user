@@ -1,15 +1,20 @@
 import { AnchorProvider, BN, setProvider, Wallet } from "@coral-xyz/anchor";
 import { Program } from "@coral-xyz/anchor";
 import {
+  ConnectionMagicRouter,
   DELEGATION_PROGRAM_ID,
   GetCommitmentSignature,
 } from "@magicblock-labs/ephemeral-rollups-sdk";
 import { MagicUser } from "../target/types/magic_user";
 import { describe, expect, test } from "bun:test";
-import { Connection, PublicKey } from "@solana/web3.js";
+import { PublicKey } from "@solana/web3.js";
 import { getUserPda } from "./pda";
 import { fetchUserAcc } from "./accounts";
-import { MAGIC_USER_PROGRAM_ID } from "./constants";
+import {
+  DEFAULT_EPHERMERAL_QUEUE,
+  DEFAULT_QUEUE,
+  MAGIC_USER_PROGRAM_ID,
+} from "./constants";
 import idl from "../target/idl/magic_user.json";
 
 describe("magic-user", () => {
@@ -18,12 +23,14 @@ describe("magic-user", () => {
 
   const wallet = Wallet.local();
 
-  const providerEphemeralRollup = new AnchorProvider(
-    new Connection(process.env.EPHEMERAL_PROVIDER_ENDPOINT, {
+  const erConnection = new ConnectionMagicRouter(
+    process.env.EPHEMERAL_PROVIDER_ENDPOINT,
+    {
       wsEndpoint: process.env.EPHEMERAL_WS_ENDPOINT,
-    }),
-    wallet
+      commitment: "finalized",
+    }
   );
+  const providerEphemeralRollup = new AnchorProvider(erConnection, wallet);
 
   const program = new Program<MagicUser>(idl, provider);
   const erProgram = new Program<MagicUser>(idl, providerEphemeralRollup);
@@ -62,6 +69,28 @@ describe("magic-user", () => {
     expect(userAcc.data.toBuffer()).toStrictEqual(data.toBuffer());
   });
 
+  test("update user with random data on base layer", async () => {
+    let userAcc = await fetchUserAcc(program, userPda);
+    const prevData = userAcc.data.toBuffer();
+
+    const seed = 1;
+
+    const signature = await program.methods
+      .requestRandomness(seed)
+      .accounts({
+        authority: wallet.publicKey,
+        oracleQueue: DEFAULT_QUEUE,
+      })
+      .rpc();
+
+    await provider.connection.confirmTransaction(signature);
+
+    userAcc = await fetchUserAcc(program, userPda);
+    const newData = userAcc.data.toBuffer();
+
+    expect(prevData).not.toStrictEqual(newData);
+  });
+
   test("delegate user to ephemeral rollup", async () => {
     let signature = await program.methods
       .delegate()
@@ -69,7 +98,7 @@ describe("magic-user", () => {
         authority: wallet.publicKey,
         validator: new PublicKey(process.env.MAGICBLOCK_VALIDATOR_ID),
       })
-      .rpc({ skipPreflight: true });
+      .rpc();
 
     await provider.connection.confirmTransaction(signature);
 
@@ -88,11 +117,33 @@ describe("magic-user", () => {
       })
       .rpc();
 
-    await GetCommitmentSignature(signature, providerEphemeralRollup.connection);
+    await GetCommitmentSignature(signature, erConnection);
 
     const userAcc = await fetchUserAcc(erProgram, userPda);
 
     expect(userAcc.data.toBuffer()).toStrictEqual(data.toBuffer());
+  });
+
+  test("update user with random data on ephemeral rollup", async () => {
+    let userAcc = await fetchUserAcc(erProgram, userPda);
+    const prevData = userAcc.data.toBuffer();
+
+    const seed = 2;
+
+    const signature = await erProgram.methods
+      .requestRandomness(seed)
+      .accounts({
+        authority: providerEphemeralRollup.wallet.publicKey,
+        oracleQueue: DEFAULT_EPHERMERAL_QUEUE,
+      })
+      .rpc();
+
+    await GetCommitmentSignature(signature, erConnection);
+
+    userAcc = await fetchUserAcc(erProgram, userPda);
+    const newData = userAcc.data.toBuffer();
+
+    expect(prevData).not.toStrictEqual(newData);
   });
 
   test("commit and undelegate user from ephemeral rollup", async () => {
@@ -103,14 +154,14 @@ describe("magic-user", () => {
       })
       .rpc();
 
-    await GetCommitmentSignature(signature, providerEphemeralRollup.connection);
+    await GetCommitmentSignature(signature, erConnection);
 
     const userAcc = await provider.connection.getAccountInfo(userPda);
 
     expect(userAcc.owner).toStrictEqual(new PublicKey(MAGIC_USER_PROGRAM_ID));
   });
 
-  test("update user on base layer ", async () => {
+  test("update user on base layer", async () => {
     const data = new BN(45);
 
     let signature = await program.methods
@@ -125,6 +176,28 @@ describe("magic-user", () => {
     const userAcc = await fetchUserAcc(program, userPda);
 
     expect(userAcc.data.toBuffer()).toStrictEqual(data.toBuffer());
+  });
+
+  test("update user with random data on base layer", async () => {
+    let userAcc = await fetchUserAcc(program, userPda);
+    const prevData = userAcc.data.toBuffer();
+
+    const seed = 3;
+
+    const signature = await program.methods
+      .requestRandomness(seed)
+      .accounts({
+        authority: wallet.publicKey,
+        oracleQueue: DEFAULT_QUEUE,
+      })
+      .rpc();
+
+    await provider.connection.confirmTransaction(signature);
+
+    userAcc = await fetchUserAcc(program, userPda);
+    const newData = userAcc.data.toBuffer();
+
+    expect(prevData).not.toStrictEqual(newData);
   });
 
   test("close user account", async () => {
